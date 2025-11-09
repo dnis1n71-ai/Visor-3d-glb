@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Visor 3D GLB - Tour Automático</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            margin: 0;
+            padding: 0;
+            background: #1e1e1e;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            overflow: hidden;
+        }
+        
+        #container {
+            position: fixed;
+            width: 100vw;
+            height: 100vh;
+            top: 0;
+            left: 0;
+        }
+        
+        /* Panel de controles superior derecho */
+        #controls-panel {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            z-index: 100;
+            background: rgba(0,0,0,0.9);
+            border-radius: 15px;
+            padding: 15px;
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(255,255,255,0.2);
+            transition: all 0.3s ease;
+            max-width: 300px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+        }
+        
+        #controls-panel.hidden {
+            transform: translateX(120%);
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        #toggle-panel {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: rgba(0,0,0,0.9);
+            color: white;
+            border: 1px solid rgba(255,255,255,0.3);
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 20px;
+            z-index: 101;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            transition: all 0.3s ease;
+        }
+        
+        #toggle-panel:hover {
+            background: rgba(50,50,50,0.9);
+        }
+        
+        .panel-section {
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid rgba(255,255,255,0.15);
+        }
+        
+        .panel-section:last-child {
+            margin-bottom: 0;
+            padding-bottom: 0;
+            border-bottom: none;
+        }
+        
+        .panel-title {
+            color: white;
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .panel-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .panel-btn {
+            background: rgba(255,255,255,0.1);
+            color: white;
+            border: 1px solid rgba(255,255,255,0.2);
+            padding: 12px 15px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.3s ease;
+            text-align: left;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+        }
+        
+        .panel-btn:hover {
+            background: rgba(255,255,255,0.2);
+            transform: translateY(-1px);
+        }
+        
+        .panel-btn:active {
+            transform: translateY(0px);
+        }
+        
+        .file-label {
+            background: rgba(33, 150, 243, 0.25);
+            border-color: rgba(33, 150, 243, 0.4);
+        }
+        
+        .target-active {
+            background: rgba(255, 152, 0, 0.25);
+            border-color: rgba(255, 152, 0, 0.4);
+        }
+        
+        .viewpoint-active {
+            background: rgba(156, 39, 176, 0.25);
+            border-color: rgba(156, 39, 176, 0.4);
+        }
+        
+        .tour-active {
+            background: rgba(76, 175, 80, 0.25);
+            border-color: rgba(76, 175, 80, 0.4);
+        }
+        
+        .background-active {
+            background: rgba(33, 150, 243, 0.25);
+            border-color: rgba(33, 150, 243, 0.4);
+        }
+        
+        .mode-indicator {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            color: white;
+            background: rgba(0,0,0,0.8);
+            padding: 10px 15px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            z-index: 100;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 18px;
+            background: rgba(0,0,0,0.9);
+            padding: 30px;
+            border-radius: 20px;
+            display: none;
+            text-align: center;
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            z-index: 1000;
+            border: 1px solid rgba(255,255,255,0.2);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+        }
+
+        /* Crosshair para modo vista */
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 20px;
+            height: 20px;
+            pointer-events: none;
+            z-index: 90;
+            display: none;
+        }
+        
+        #crosshair::before,
+        #crosshair::after {
+            content: '';
+            position: absolute;
+            background: rgba(255, 255, 255, 0.3);
+        }
+        
+        #crosshair::before {
+            width: 2px;
+            height: 20px;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+        
+        #crosshair::after {
+            width: 20px;
+            height: 2px;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        /* Controles de tour */
+        #tour-controls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: none;
+            gap: 10px;
+            z-index: 100;
+        }
+        
+        .tour-btn {
+            background: rgba(0,0,0,0.8);
+            color: white;
+            border: 1px solid rgba(255,255,255,0.3);
+            padding: 12px 20px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 14px;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .tour-btn:hover {
+            background: rgba(50,50,50,0.9);
+        }
+
+        /* Barra de progreso del tour */
+        #tour-progress {
+            position: absolute;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 300px;
+            height: 6px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 3px;
+            display: none;
+            overflow: hidden;
+        }
+        
+        #tour-progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #4CAF50, #8BC34A);
+            border-radius: 3px;
+            transition: width 0.3s ease;
+            width: 0%;
+        }
+
+        /* Instrucciones táctiles */
+        #touch-instructions {
+            display: none !important;
+        }
+
+        /* Controles FPS para desktop */
+        #fps-controls {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            color: white;
+            background: rgba(0,0,0,0.7);
+            padding: 15px;
+            border-radius: 15px;
+            font-size: 11px;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.2);
+            display: none;
+            z-index: 99;
+            line-height: 1.4;
+        }
+
+        /* Mejoras para móviles */
+        @media (max-width: 768px) {
+            #controls-panel {
+                max-width: 280px;
+                padding: 12px;
+            }
+            
+            #toggle-panel {
+                width: 45px;
+                height: 45px;
+                font-size: 18px;
+            }
+            
+            #tour-progress {
+                width: 250px;
+                bottom: 70px;
+            }
+            
+            #fps-controls {
+                display: none !important;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            #controls-panel {
+                max-width: 260px;
+            }
+            
+            .panel-btn {
+                padding: 10px 12px;
+                font-size: 12px;
+            }
+            
+            #toggle-panel {
+                width: 40px;
+                height: 40px;
+                font-size: 16px;
+            }
+            
+            #tour-progress {
+                width: 200px;
+            }
+            
+            .tour-btn {
+                padding: 10px 16px;
+                font-size: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <!-- Panel de controles superior derecho -->
+        <button id="toggle-panel">⚙️</button>
+        
+        <div id="controls-panel">
+            <div class="panel-section">
+                <div class="panel-title">📁 Archivo</div>
+                <div class="panel-buttons">
+                    <input type="file" id="fileInput" accept=".glb,.gltf" style="display: none;">
+                    <label for="fileInput" class="panel-btn file-label">
+                        <span>📂</span> Cargar Modelo GLB
+                    </label>
+                </div>
+            </div>
+            
+            <div class="panel-section">
+                <div class="panel-title">🎛️ Controles</div>
+                <div class="panel-buttons">
+                    <button id="toggleRotation" class="panel-btn">
+                        <span>🔄</span> Rotación: OFF
+                    </button>
+                    <button id="toggleTarget" class="panel-btn target-active">
+                        <span>🎯</span> Target Fijo: ON
+                    </button>
+                    <button id="toggleViewpoint" class="panel-btn">
+                        <span>👁️</span> Modo Vista: OFF
+                    </button>
+                    <button id="toggleTour" class="panel-btn">
+                        <span>🚀</span> Tour Automático: OFF
+                    </button>
+                    <button id="resetView" class="panel-btn">
+                        <span>🔄</span> Resetear Vista
+                    </button>
+                    <button id="centerModel" class="panel-btn">
+                        <span>🔍</span> Centrar Modelo
+                    </button>
+                </div>
+            </div>
+            
+            <div class="panel-section">
+                <div class="panel-title">🌌 Fondo</div>
+                <div class="panel-buttons">
+                    <button id="bgBlack" class="panel-btn background-active">
+                        <span>⬛</span> Fondo Negro
+                    </button>
+                    <button id="bgWhite" class="panel-btn">
+                        <span>⬜</span> Fondo Blanco
+                    </button>
+                    <button id="bgDay" class="panel-btn">
+                        <span>☀️</span> Cielo Día
+                    </button>
+                    <button id="bgNight" class="panel-btn">
+                        <span>🌙</span> Cielo Noche
+                    </button>
+                </div>
+            </div>
+            
+            <div class="panel-section">
+                <div class="panel-title">⚙️ Configuración Tour</div>
+                <div class="panel-buttons">
+                    <div style="display: flex; gap: 10px; align-items: center;">
+                        <label style="color: white; font-size: 12px; flex: 1;">Velocidad:</label>
+                        <select id="tourSpeed" style="flex: 1; background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.3); border-radius: 8px; padding: 8px; font-size: 12px;">
+                            <option value="0.5">Lenta</option>
+                            <option value="1" selected>Normal</option>
+                            <option value="2">Rápida</option>
+                            <option value="3">Muy Rápida</option>
+                        </select>
+                    </div>
+                    <div style="display: flex; gap: 10px; align-items: center;">
+                        <label style="color: white; font-size: 12px; flex: 1;">Duración:</label>
+                        <select id="tourDuration" style="flex: 1; background: rgba(255,255,255,0.1); color: white; border: 1px solid rgba(255,255,255,0.3); border-radius: 8px; padding: 8px; font-size: 12px;">
+                            <option value="30">30 seg</option>
+                            <option value="60" selected>1 min</option>
+                            <option value="120">2 min</option>
+                            <option value="300">5 min</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Elementos de UI -->
+        <div class="mode-indicator" id="modeIndicator">TARGET FIJO</div>
+        <div id="crosshair"></div>
+        <div id="loading">🔄 Cargando modelo...</div>
+        
+        <!-- Controles de tour -->
+        <div id="tour-progress">
+            <div id="tour-progress-bar"></div>
+        </div>
+        <div id="tour-controls">
+            <button class="tour-btn" id="pauseTour">⏸️ Pausar</button>
+            <button class="tour-btn" id="stopTour">⏹️ Detener</button>
+        </div>
+        
+        <!-- Controles FPS -->
+        <div id="fps-controls">
+            <div>WASD: Movimiento</div>
+            <div>Mouse: Mirar alrededor</div>
+            <div>Q/E: Subir/Bajar</div>
+            <div>Shift: Acelerar</div>
+        </div>
+        
+        <!-- Instrucciones -->
+        <div id="touch-instructions">
+            👆 Un dedo: Rotar • Dos dedos: Zoom/Pan • Modo Vista=OFF
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <script>
+        // Variables globales
+        let scene, camera, renderer, controls;
+        let model = null;
+        let isRotating = false;
+        let isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        let isPanelVisible = true;
+        let isTargetFixed = true;
+        let isViewpointMode = false;
+        let isTourMode = false;
+        let originalTarget = new THREE.Vector3(0, 0, 0);
+        let currentBackground = 'black';
+        
+        // Variables para modo vista FPS
+        let isViewpointDragging = false;
+        let previousTouchX = 0;
+        let previousTouchY = 0;
+        let viewpointYaw = 0;
+        let viewpointPitch = 0;
+        let savedCameraState = {
+            position: new THREE.Vector3(),
+            rotation: new THREE.Euler()
+        };
+
+        // Variables para controles FPS (teclado)
+        const fpsKeys = {};
+        const fpsMoveSpeed = 0.2;
+        const fpsLookSpeed = 0.003;
+        let isMouseLooking = false;
+        let previousMouseX = 0;
+        let previousMouseY = 0;
+
+        // Variables para tour automático
+        let tourAnimation = null;
+        let tourStartTime = 0;
+        let tourPaused = false;
+        let tourPauseTime = 0;
+        let totalPauseTime = 0;
+        let tourPoints = [];
+        let currentTourPoint = 0;
+
+        // Variables para gesto de ampliación en modo vista
+        let initialPinchDistance = 0;
+        let isPinching = false;
+        const pinchMoveSpeed = 0.05;
+
+        // Función para aumentar brillo del modelo
+        function enhanceModelBrightness() {
+            if (!model) return;
+            
+            model.traverse(function(child) {
+                if (child.isMesh) {
+                    if (child.material) {
+                        if (child.material.color) {
+                            const color = child.material.color;
+                            const hsl = { h: 0, s: 0, l: 0 };
+                            color.getHSL(hsl);
+                            hsl.l = Math.min(hsl.l * 1.3, 0.9);
+                            color.setHSL(hsl.h, hsl.s, hsl.l);
+                        }
+                        
+                        if (child.material.emissive) {
+                            child.material.emissive.multiplyScalar(1.2);
+                        }
+                        
+                        child.material.needsUpdate = true;
+                    }
+                }
+            });
+        }
+
+        // Inicializar la escena
+        function init() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x1e1e1e);
+
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 0, 5);
+
+            renderer = new THREE.WebGLRenderer({ 
+                antialias: true,
+                powerPreference: "high-performance"
+            });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            
+            document.getElementById('container').appendChild(renderer.domElement);
+
+            setupOrbitControls();
+            setupLighting();
+            setupEventListeners();
+            setupFPSControls();
+            
+            animate();
+        }
+
+        function setupOrbitControls() {
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.1;
+            controls.screenSpacePanning = true;
+            controls.target.set(0, 0, 0);
+            controls.enabled = true;
+            
+            controls.minDistance = 1;
+            controls.maxDistance = 100;
+        }
+
+        function setupLighting() {
+            const ambientLight = new THREE.AmbientLight(0x404040, 0.7);
+            scene.add(ambientLight);
+
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 1.0);
+            directionalLight.position.set(10, 20, 5);
+            directionalLight.castShadow = true;
+            directionalLight.shadow.mapSize.width = 1024;
+            directionalLight.shadow.mapSize.height = 1024;
+            scene.add(directionalLight);
+
+            const fillLight = new THREE.HemisphereLight(0x4444ff, 0x002244, 0.3);
+            scene.add(fillLight);
+        }
+
+        function setupFPSControls() {
+            // Eventos de teclado
+            document.addEventListener('keydown', (e) => {
+                if (!isViewpointMode) return;
+                const key = e.key.toLowerCase();
+                fpsKeys[key] = true;
+                
+                // Prevenir comportamiento por defecto para teclas de juego
+                if (['w', 'a', 's', 'd', 'q', 'e', ' '].includes(key)) {
+                    e.preventDefault();
+                }
+            });
+
+            document.addEventListener('keyup', (e) => {
+                if (!isViewpointMode) return;
+                const key = e.key.toLowerCase();
+                fpsKeys[key] = false;
+            });
+
+            // Eventos de mouse para modo FPS
+            renderer.domElement.addEventListener('mousedown', (e) => {
+                if (!isViewpointMode) return;
+                isMouseLooking = true;
+                previousMouseX = e.clientX;
+                previousMouseY = e.clientY;
+                renderer.domElement.requestPointerLock();
+            });
+
+            document.addEventListener('mouseup', () => {
+                isMouseLooking = false;
+                if (document.pointerLockElement === renderer.domElement) {
+                    document.exitPointerLock();
+                }
+            });
+
+            document.addEventListener('mousemove', (e) => {
+                if (!isViewpointMode || !isMouseLooking) return;
+                
+                const deltaX = e.movementX || e.mozMovementX || e.webkitMovementX || 0;
+                const deltaY = e.movementY || e.mozMovementY || e.webkitMovementY || 0;
+
+                viewpointYaw -= deltaX * fpsLookSpeed;
+                viewpointPitch -= deltaY * fpsLookSpeed;
+
+                viewpointPitch = Math.max(-Math.PI/2, Math.min(Math.PI/2, viewpointPitch));
+
+                camera.rotation.set(viewpointPitch, viewpointYaw, 0, 'YXZ');
+            });
+        }
+
+        // Función para cambiar el fondo
+        function changeBackground(type) {
+            currentBackground = type;
+            
+            // Remover fondo anterior si existe
+            if (scene.background && scene.background.isTexture) {
+                scene.background.dispose();
+            }
+            
+            // Actualizar estado activo de los botones
+            document.querySelectorAll('.panel-btn.background-active').forEach(btn => {
+                btn.classList.remove('background-active');
+            });
+            
+            switch(type) {
+                case 'black':
+                    scene.background = new THREE.Color(0x1e1e1e);
+                    document.getElementById('bgBlack').classList.add('background-active');
+                    break;
+                    
+                case 'white':
+                    scene.background = new THREE.Color(0xffffff);
+                    document.getElementById('bgWhite').classList.add('background-active');
+                    break;
+                    
+                case 'day':
+                    // Crear gradiente para cielo diurno
+                    const canvasDay = document.createElement('canvas');
+                    canvasDay.width = 32;
+                    canvasDay.height = 128;
+                    const contextDay = canvasDay.getContext('2d');
+                    
+                    const gradientDay = contextDay.createLinearGradient(0, 0, 0, canvasDay.height);
+                    gradientDay.addColorStop(0.0, '#87CEEB'); // Azul cielo claro
+                    gradientDay.addColorStop(0.7, '#B0E2FF'); // Azul cielo medio
+                    gradientDay.addColorStop(1.0, '#E0F7FF'); // Azul cielo muy claro
+                    
+                    contextDay.fillStyle = gradientDay;
+                    contextDay.fillRect(0, 0, canvasDay.width, canvasDay.height);
+                    
+                    const textureDay = new THREE.CanvasTexture(canvasDay);
+                    scene.background = textureDay;
+                    document.getElementById('bgDay').classList.add('background-active');
+                    break;
+                    
+                case 'night':
+                    // Crear gradiente para cielo nocturno
+                    const canvasNight = document.createElement('canvas');
+                    canvasNight.width = 32;
+                    canvasNight.height = 128;
+                    const contextNight = canvasNight.getContext('2d');
+                    
+                    const gradientNight = contextNight.createLinearGradient(0, 0, 0, canvasNight.height);
+                    gradientNight.addColorStop(0.0, '#0f0c29'); // Azul noche oscuro
+                    gradientNight.addColorStop(0.5, '#302b63'); // Púrpura azulado
+                    gradientNight.addColorStop(1.0, '#24243e'); // Púrpura oscuro
+                    
+                    contextNight.fillStyle = gradientNight;
+                    contextNight.fillRect(0, 0, canvasNight.width, canvasNight.height);
+                    
+                    // Añadir estrellas (tamaño reducido a la mitad)
+                    contextNight.fillStyle = '#ffffff';
+                    for (let i = 0; i < 50; i++) {
+                        const x = Math.random() * canvasNight.width;
+                        const y = Math.random() * canvasNight.height;
+                        const size = Math.random() * 0.75; // Reducido de 1.5 a 0.75 (mitad)
+                        contextNight.fillRect(x, y, size, size);
+                    }
+                    
+                    const textureNight = new THREE.CanvasTexture(canvasNight);
+                    scene.background = textureNight;
+                    document.getElementById('bgNight').classList.add('background-active');
+                    break;
+            }
+        }
+
+        function updateFPSMovement() {
+            if (!isViewpointMode) return;
+
+            const moveSpeed = fpsKeys['shift'] ? fpsMoveSpeed * 2 : fpsMoveSpeed;
+            const direction = new THREE.Vector3();
+            const front = new THREE.Vector3();
+            const right = new THREE.Vector3();
+
+            // Obtener dirección frontal y lateral de la cámara
+            camera.getWorldDirection(front);
+            right.crossVectors(front, new THREE.Vector3(0, 1, 0)).normalize();
+
+            // Movimiento WASD
+            if (fpsKeys['w']) {
+                direction.add(front);
+            }
+            if (fpsKeys['s']) {
+                direction.sub(front);
+            }
+            if (fpsKeys['a']) {
+                direction.sub(right);
+            }
+            if (fpsKeys['d']) {
+                direction.add(right);
+            }
+
+            // Normalizar dirección para movimiento diagonal consistente
+            if (direction.length() > 0) {
+                direction.normalize();
+                camera.position.add(direction.multiplyScalar(moveSpeed));
+            }
+
+            // Movimiento vertical (Q/E)
+            if (fpsKeys['q']) {
+                camera.position.y += moveSpeed;
+            }
+            if (fpsKeys['e']) {
+                camera.position.y -= moveSpeed;
+            }
+        }
+
+        // Función para calcular distancia entre dos puntos táctiles
+        function getPinchDistance(touches) {
+            const dx = touches[0].clientX - touches[1].clientX;
+            const dy = touches[0].clientY - touches[1].clientY;
+            return Math.sqrt(dx * dx + dy * dy);
+        }
+
+        // Función para mover la cámara en modo vista con gesto de ampliación
+        function handlePinchMove(delta) {
+            if (!isViewpointMode) return;
+            
+            // Obtener la dirección frontal de la cámara
+            const front = new THREE.Vector3();
+            camera.getWorldDirection(front);
+            
+            // Mover la cámara en la dirección de la mirada
+            const moveAmount = delta * pinchMoveSpeed;
+            camera.position.add(front.multiplyScalar(moveAmount));
+        }
+
+        function generateTourPoints() {
+            if (!model) return [];
+            
+            const box = new THREE.Box3().setFromObject(model);
+            const center = box.getCenter(new THREE.Vector3());
+            const size = box.getSize(new THREE.Vector3());
+            const maxDim = Math.max(size.x, size.y, size.z);
+            
+            // Generar puntos de interés alrededor del modelo
+            const points = [];
+            const radius = maxDim * 1.5;
+            const height = maxDim * 0.8;
+            
+            // Puntos en diferentes alturas y ángulos
+            for (let i = 0; i < 8; i++) {
+                const angle = (i / 8) * Math.PI * 2;
+                const x = Math.cos(angle) * radius;
+                const z = Math.sin(angle) * radius;
+                
+                points.push({
+                    position: new THREE.Vector3(x, height * 0.3, z),
+                    target: new THREE.Vector3(center.x, center.y, center.z),
+                    duration: 3
+                });
+                
+                points.push({
+                    position: new THREE.Vector3(x * 0.7, height * 0.7, z * 0.7),
+                    target: new THREE.Vector3(center.x, center.y + height * 0.3, center.z),
+                    duration: 2
+                });
+            }
+            
+            // Puntos cercanos para detalles
+            for (let i = 0; i < 4; i++) {
+                const angle = (i / 4) * Math.PI * 2;
+                const x = Math.cos(angle) * radius * 0.3;
+                const z = Math.sin(angle) * radius * 0.3;
+                
+                points.push({
+                    position: new THREE.Vector3(x, height * 0.2, z),
+                    target: new THREE.Vector3(center.x, center.y, center.z),
+                    duration: 4
+                });
+            }
+            
+            return points;
+        }
+
+        function startTour() {
+            if (!model || isTourMode) return;
+            
+            isTourMode = true;
+            tourPaused = false;
+            tourStartTime = performance.now();
+            totalPauseTime = 0;
+            currentTourPoint = 0;
+            
+            // Salir de otros modos
+            if (isViewpointMode) toggleViewpointMode();
+            
+            // Generar puntos del tour
+            tourPoints = generateTourPoints();
+            if (tourPoints.length === 0) return;
+            
+            // Configurar primer punto
+            const firstPoint = tourPoints[0];
+            animateToPoint(firstPoint.position, firstPoint.target, 2000);
+            
+            // Actualizar UI
+            document.getElementById('toggleTour').innerHTML = '<span>🚀</span> Tour Automático: ON';
+            document.getElementById('toggleTour').classList.add('tour-active');
+            document.getElementById('modeIndicator').textContent = 'TOUR AUTOMÁTICO';
+            document.getElementById('tour-controls').style.display = 'flex';
+            document.getElementById('tour-progress').style.display = 'block';
+            document.getElementById('tour-progress-bar').style.width = '0%';
+            document.getElementById('fps-controls').style.display = 'none';
+            
+            // Desactivar controles
+            controls.enabled = false;
+            
+            updateInstructions();
+            updateTourProgress();
+        }
+
+        function stopTour() {
+            if (!isTourMode) return;
+            
+            isTourMode = false;
+            tourPaused = false;
+            
+            // Cancelar animación actual
+            if (tourAnimation) {
+                cancelAnimationFrame(tourAnimation);
+                tourAnimation = null;
+            }
+            
+            // Reactivar controles
+            controls.enabled = true;
+            
+            // Actualizar UI
+            document.getElementById('toggleTour').innerHTML = '<span>🚀</span> Tour Automático: OFF';
+            document.getElementById('toggleTour').classList.remove('tour-active');
+            document.getElementById('modeIndicator').textContent = isTargetFixed ? 'TARGET FIJO' : 'MODO LIBRE';
+            document.getElementById('tour-controls').style.display = 'none';
+            document.getElementById('tour-progress').style.display = 'none';
+            
+            updateInstructions();
+        }
+
+        function pauseTour() {
+            if (!isTourMode) return;
+            
+            tourPaused = !tourPaused;
+            
+            if (tourPaused) {
+                tourPauseTime = performance.now();
+                document.getElementById('pauseTour').innerHTML = '▶️ Reanudar';
+            } else {
+                totalPauseTime += performance.now() - tourPauseTime;
+                document.getElementById('pauseTour').innerHTML = '⏸️ Pausar';
+                updateTourProgress();
+            }
+        }
+
+        function animateToPoint(position, target, duration) {
+            const startPosition = camera.position.clone();
+            const startTarget = controls.target.clone();
+            const startTime = performance.now();
+            
+            function animatePoint() {
+                if (!isTourMode || tourPaused) return;
+                
+                const currentTime = performance.now();
+                const elapsed = currentTime - startTime - totalPauseTime;
+                const progress = Math.min(elapsed / duration, 1);
+                
+                const easeProgress = 1 - Math.pow(1 - progress, 3);
+                
+                // Interpolar posición y target
+                camera.position.lerpVectors(startPosition, position, easeProgress);
+                controls.target.lerpVectors(startTarget, target, easeProgress);
+                controls.update();
+                
+                if (progress < 1) {
+                    tourAnimation = requestAnimationFrame(animatePoint);
+                } else {
+                    // Pasar al siguiente punto
+                    currentTourPoint = (currentTourPoint + 1) % tourPoints.length;
+                    const nextPoint = tourPoints[currentTourPoint];
+                    const speed = parseFloat(document.getElementById('tourSpeed').value);
+                    const nextDuration = nextPoint.duration * 1000 / speed;
+                    
+                    setTimeout(() => {
+                        if (isTourMode && !tourPaused) {
+                            animateToPoint(nextPoint.position, nextPoint.target, nextDuration);
+                        }
+                    }, 500);
+                }
+            }
+            
+            tourAnimation = requestAnimationFrame(animatePoint);
+        }
+
+        function updateTourProgress() {
+            if (!isTourMode || tourPaused) return;
+            
+            const totalDuration = parseFloat(document.getElementById('tourDuration').value) * 1000;
+            const elapsed = performance.now() - tourStartTime - totalPauseTime;
+            const progress = (elapsed % totalDuration) / totalDuration * 100;
+            
+            document.getElementById('tour-progress-bar').style.width = progress + '%';
+            
+            requestAnimationFrame(updateTourProgress);
+        }
+
+        function toggleTour() {
+            if (isTourMode) {
+                stopTour();
+            } else {
+                startTour();
+            }
+        }
+
+        function toggleTargetFixed() {
+            if (isTourMode || isViewpointMode) return;
+            
+            isTargetFixed = !isTargetFixed;
+            
+            const targetBtn = document.getElementById('toggleTarget');
+            const modeIndicator = document.getElementById('modeIndicator');
+            
+            if (isTargetFixed) {
+                controls.target.copy(originalTarget);
+                controls.update();
+                targetBtn.innerHTML = '<span>🎯</span> Target Fijo: ON';
+                targetBtn.classList.add('target-active');
+                modeIndicator.textContent = 'TARGET FIJO';
+            } else {
+                targetBtn.innerHTML = '<span>🎯</span> Target Fijo: OFF';
+                targetBtn.classList.remove('target-active');
+                modeIndicator.textContent = 'MODO LIBRE';
+            }
+            
+            updateInstructions();
+        }
+
+        function toggleViewpointMode() {
+            if (isTourMode) return;
+            
+            isViewpointMode = !isViewpointMode;
+            
+            const viewpointBtn = document.getElementById('toggleViewpoint');
+            const modeIndicator = document.getElementById('modeIndicator');
+            const crosshair = document.getElementById('crosshair');
+            const fpsControls = document.getElementById('fps-controls');
+            
+            if (isViewpointMode) {
+                // Guardar estado actual de la cámara
+                savedCameraState.position.copy(camera.position);
+                savedCameraState.rotation.copy(camera.rotation);
+                
+                // Configurar modo FPS
+                viewpointBtn.innerHTML = '<span>👁️</span> Modo Vista: ON';
+                viewpointBtn.classList.add('viewpoint-active');
+                modeIndicator.textContent = 'MODO VISTA (FPS)';
+                crosshair.style.display = 'block';
+                fpsControls.style.display = !isMobile ? 'block' : 'none';
+                
+                // Desactivar OrbitControls completamente
+                controls.enabled = false;
+                
+                // Inicializar ángulos de vista FPS
+                viewpointYaw = camera.rotation.y;
+                viewpointPitch = camera.rotation.x;
+                
+                // Configurar cámara para modo FPS
+                camera.rotation.order = 'YXZ';
+                
+            } else {
+                // Restaurar modo normal
+                viewpointBtn.innerHTML = '<span>👁️</span> Modo Vista: OFF';
+                viewpointBtn.classList.remove('viewpoint-active');
+                modeIndicator.textContent = isTargetFixed ? 'TARGET FIJO' : 'MODO LIBRE';
+                crosshair.style.display = 'none';
+                fpsControls.style.display = 'none';
+                
+                // Reactivar OrbitControls
+                controls.enabled = true;
+                
+                // Restaurar posición y rotación
+                camera.position.copy(savedCameraState.position);
+                camera.rotation.copy(savedCameraState.rotation);
+                controls.update();
+                
+                // Salir del pointer lock si está activo
+                if (document.pointerLockElement === renderer.domElement) {
+                    document.exitPointerLock();
+                }
+            }
+            
+            updateInstructions();
+        }
+
+        function updateInstructions() {
+            const instructions = document.getElementById('touch-instructions');
+            if (isTourMode) {
+                instructions.innerHTML = '🎬 Tour automático en progreso • Usa controles abajo';
+            } else if (isViewpointMode) {
+                if (isMobile) {
+                    instructions.innerHTML = '👆 Un dedo: Mirar • 🤏 Dos dedos: Avanzar/Retroceder • Modo Vista ACTIVO';
+                } else {
+                    instructions.innerHTML = '🖱️ Click + arrastrar para mirar • WASD para moverte • Modo Vista ACTIVO';
+                }
+            } else if (isTargetFixed) {
+                instructions.innerHTML = '👆 Un dedo: Rotar • Dos dedos: Zoom/Pan • Target Fijo=ON';
+            } else {
+                instructions.innerHTML = '👆 Un dedo: Rotar • Dos dedos: Zoom/Pan • Modo Libre=ON';
+            }
+        }
+
+        function handleTouchStart(event) {
+            if (isViewpointMode) {
+                if (event.touches.length === 1) {
+                    // Un dedo: modo mirar alrededor
+                    isViewpointDragging = true;
+                    previousTouchX = event.touches[0].clientX;
+                    previousTouchY = event.touches[0].clientY;
+                    event.preventDefault();
+                } else if (event.touches.length === 2) {
+                    // Dos dedos: gesto de ampliación para avanzar/retroceder
+                    isPinching = true;
+                    initialPinchDistance = getPinchDistance(event.touches);
+                    event.preventDefault();
+                }
+            }
+        }
+
+        function handleTouchMove(event) {
+            if (!isViewpointMode) return;
+            
+            if (event.touches.length === 1 && isViewpointDragging) {
+                // Un dedo: mirar alrededor
+                const currentTouchX = event.touches[0].clientX;
+                const currentTouchY = event.touches[0].clientY;
+                
+                const deltaX = currentTouchX - previousTouchX;
+                const deltaY = currentTouchY - previousTouchY;
+                
+                const sensitivity = 0.01;
+                
+                viewpointYaw -= deltaX * sensitivity;
+                viewpointPitch -= deltaY * sensitivity;
+                
+                viewpointPitch = Math.max(-Math.PI/2, Math.min(Math.PI/2, viewpointPitch));
+                
+                camera.rotation.set(viewpointPitch, viewpointYaw, 0, 'YXZ');
+                
+                previousTouchX = currentTouchX;
+                previousTouchY = currentTouchY;
+                
+                event.preventDefault();
+            } else if (event.touches.length === 2 && isPinching) {
+                // Dos dedos: avanzar/retroceder
+                const currentPinchDistance = getPinchDistance(event.touches);
+                const delta = currentPinchDistance - initialPinchDistance;
+                
+                handlePinchMove(delta);
+                
+                initialPinchDistance = currentPinchDistance;
+                event.preventDefault();
+            }
+        }
+
+        function handleTouchEnd(event) {
+            if (isViewpointMode) {
+                isViewpointDragging = false;
+                isPinching = false;
+            }
+        }
+
+        function loadModel(file) {
+            showLoading(true);
+            
+            const loader = new THREE.GLTFLoader();
+            
+            loader.load(
+                URL.createObjectURL(file),
+                function(gltf) {
+                    if (model) {
+                        scene.remove(model);
+                    }
+                    
+                    model = gltf.scene;
+                    
+                    model.traverse(function(child) {
+                        if (child.isMesh) {
+                            child.castShadow = true;
+                            child.receiveShadow = true;
+                            child.material.precision = isMobile ? "mediump" : "highp";
+                        }
+                    });
+                    
+                    scene.add(model);
+                    enhanceModelBrightness(); // Aplicar brillo aumentado
+                    centerModel();
+                    showLoading(false);
+                    
+                    // Detener modos activos
+                    if (isTourMode) stopTour();
+                    if (isViewpointMode) toggleViewpointMode();
+                },
+                function(xhr) {
+                    const percent = (xhr.loaded / xhr.total * 100);
+                    document.getElementById('loading').innerHTML = `🔄 Cargando... ${percent.toFixed(1)}%`;
+                },
+                function(error) {
+                    console.error('Error:', error);
+                    showLoading(false);
+                    alert('Error al cargar el archivo GLB. Asegúrate de que es un archivo válido.');
+                }
+            );
+        }
+
+        function centerModel() {
+            if (!model) return;
+            
+            const box = new THREE.Box3().setFromObject(model);
+            const center = box.getCenter(new THREE.Vector3());
+            const size = box.getSize(new THREE.Vector3());
+            
+            const maxDim = Math.max(size.x, size.y, size.z);
+            
+            model.position.x = -center.x;
+            model.position.y = -center.y;
+            model.position.z = -center.z;
+            
+            originalTarget.set(0, 0, 0);
+            
+            if (isTargetFixed && !isViewpointMode && !isTourMode) {
+                controls.target.copy(originalTarget);
+            }
+            
+            camera.position.set(0, maxDim * 0.3, maxDim * 1.2);
+            controls.update();
+        }
+
+        function togglePanel() {
+            isPanelVisible = !isPanelVisible;
+            const panel = document.getElementById('controls-panel');
+            const toggleBtn = document.getElementById('toggle-panel');
+            
+            if (isPanelVisible) {
+                panel.classList.remove('hidden');
+                toggleBtn.textContent = '⚙️';
+            } else {
+                panel.classList.add('hidden');
+                toggleBtn.textContent = '⚙️';
+            }
+        }
+
+        function setupEventListeners() {
+            document.getElementById('fileInput').addEventListener('change', function(event) {
+                const file = event.target.files[0];
+                if (file) loadModel(file);
+            });
+
+            document.getElementById('toggleRotation').addEventListener('click', function() {
+                if (isTourMode || isViewpointMode) return;
+                isRotating = !isRotating;
+                this.innerHTML = `<span>🔄</span> Rotación: ${isRotating ? 'ON' : 'OFF'}`;
+            });
+            
+            document.getElementById('toggleTarget').addEventListener('click', toggleTargetFixed);
+            document.getElementById('toggleViewpoint').addEventListener('click', toggleViewpointMode);
+            document.getElementById('toggleTour').addEventListener('click', toggleTour);
+            
+            // Event listeners para fondos
+            document.getElementById('bgBlack').addEventListener('click', () => changeBackground('black'));
+            document.getElementById('bgWhite').addEventListener('click', () => changeBackground('white'));
+            document.getElementById('bgDay').addEventListener('click', () => changeBackground('day'));
+            document.getElementById('bgNight').addEventListener('click', () => changeBackground('night'));
+            
+            document.getElementById('resetView').addEventListener('click', resetView);
+            document.getElementById('centerModel').addEventListener('click', function() {
+                if (model) centerModel();
+            });
+            
+            document.getElementById('pauseTour').addEventListener('click', pauseTour);
+            document.getElementById('stopTour').addEventListener('click', stopTour);
+            
+            document.getElementById('toggle-panel').addEventListener('click', togglePanel);
+
+            const canvas = renderer.domElement;
+            
+            canvas.addEventListener('touchstart', handleTouchStart, { passive: false });
+            canvas.addEventListener('touchmove', handleTouchMove, { passive: false });
+            canvas.addEventListener('touchend', handleTouchEnd);
+            canvas.addEventListener('touchcancel', handleTouchEnd);
+
+            window.addEventListener('resize', function() {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            setTimeout(() => {
+                document.getElementById('touch-instructions').style.opacity = '0.5';
+            }, 8000);
+        }
+
+        function resetView() {
+            if (isTourMode) {
+                stopTour();
+            }
+            
+            if (isViewpointMode) {
+                // Resetear ángulos de vista FPS
+                viewpointYaw = 0;
+                viewpointPitch = 0;
+                camera.rotation.set(0, 0, 0);
+            } else {
+                controls.reset();
+                if (model) {
+                    const box = new THREE.Box3().setFromObject(model);
+                    const size = box.getSize(new THREE.Vector3());
+                    const maxDim = Math.max(size.x, size.y, size.z);
+                    camera.position.set(0, maxDim * 0.3, maxDim * 1.2);
+                    
+                    if (isTargetFixed && !isViewpointMode && !isTourMode) {
+                        controls.target.copy(originalTarget);
+                    }
+                    
+                    controls.update();
+                }
+            }
+        }
+
+        function showLoading(show) {
+            document.getElementById('loading').style.display = show ? 'block' : 'none';
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            const time = performance.now();
+            const delta = Math.min((time - prevTime) / 1000, 0.1);
+            prevTime = time;
+            
+            // Actualizar movimiento FPS si está activo
+            if (isViewpointMode) {
+                updateFPSMovement();
+            }
+            
+            if (isRotating && model && !isViewpointMode && !isTourMode) {
+                controls.autoRotate = true;
+                controls.autoRotateSpeed = 1.0;
+            } else {
+                controls.autoRotate = false;
+            }
+            
+            if (!isViewpointMode) {
+                controls.update();
+            }
+            
+            renderer.render(scene, camera);
+        }
+
+        let prevTime = performance.now();
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>
